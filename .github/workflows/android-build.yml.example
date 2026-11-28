@@ -3,6 +3,7 @@ name: Android CI
 on:
   # Every pushed commit updates the rolling release for its branch.
   push:
+    branches: ['**']
   # PRs validate the code but do not publish a release.
   pull_request:
   workflow_dispatch:
