@@ -22,4 +22,28 @@ base64 -w 0 release-key.jks
 
 Copy the base64 output directly into the `ANDROID_KEYSTORE_BASE64` secret. Do not paste it into issues, chat, source files, or build logs.
 
-The example workflow deliberately does not publish a release when signing secrets are absent. Debug APKs can still be built as CI artifacts, but they are not a substitute for a stable release signing identity.
+The example workflow deliberately fails its release job when signing secrets are absent. Pull requests can still build a debug APK for validation, but debug APKs are not uploaded as Actions Artifacts and are not used as user-facing downloads. Every pushed branch commit publishes a signed APK to that branch's rolling GitHub Release: main updates the stable `latest` Release, while other branches update their own **Pre-release** slot. See `docs/RELEASE_WORKFLOW.md` for the complete branch and release lifecycle.
+
+## Gradle signing configuration
+
+Wire the release build type to the environment variables supplied by the example workflow. For a Kotlin DSL `app/build.gradle.kts`, the relevant pattern is:
+
+```kotlin
+android {
+    signingConfigs {
+        create("release") {
+            storeFile = file(requireNotNull(System.getenv("ANDROID_KEYSTORE_PATH")))
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+```
+
+Do not put these values in `gradle.properties`, source code, or committed workflow files.
