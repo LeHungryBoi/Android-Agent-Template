@@ -1,0 +1,16 @@
+# Android Agent Template
+
+A small, reusable starting point for Android projects maintained with coding agents.
+
+## Use
+
+Create a new repository from this template with GitHub's **Use this template** button. Keep `AGENTS.md` and `ARCHITECTURE.md` at the repository root.
+
+Copy `.github/workflows/android-build.yml.example` to `.github/workflows/build.yml` after adding an Android Gradle project. Then adjust the Gradle tasks and signing setup for the app.
+
+## Included
+
+- Agent instructions focused on small modules, tests, and current-state architecture docs.
+- An architecture document structure.
+- An example GitHub Actions workflow using JDK 21 and Gradle 9.3.1.
+- Release-signing guidance. Never commit a private release keystore.
