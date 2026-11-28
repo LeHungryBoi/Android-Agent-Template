@@ -1,12 +1,14 @@
 name: Android CI
 
 on:
+  # Every pushed commit updates the rolling release for its branch.
   push:
+  # PRs validate the code but do not publish a release.
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -24,8 +26,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # This template follows the existing Paged-Wallpaper convention:
-      # install Gradle directly rather than requiring wrapper scripts/jar.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -34,13 +34,105 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest
 
-      - name: Build debug APK
-        run: gradle assembleDebug
+      # Pull requests build a debug APK only. Pushed commits build the signed release APK.
+      - name: Restore release signing key
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: android-debug-apk
-          path: '**/build/outputs/apk/debug/*.apk'
-          if-no-files-found: error
-          retention-days: 7
+          KEYSTORE_PATH="$RUNNER_TEMP/android-release-key.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build APK
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            gradle assembleDebug
+          else
+            # The app's release signingConfig must read the ANDROID_KEYSTORE_* environment variables.
+            gradle assembleRelease
+          fi
+
+      - name: Publish branch rolling release
+        id: publish
+        if: success() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          APK="$(find . -path '*/build/outputs/apk/release/*.apk' -type f -print -quit)"
+          if [[ -z "$APK" || ! -f "$APK" ]]; then
+            echo "::error::No release APK found under */build/outputs/apk/release/"
+            exit 1
+          fi
+
+          if [[ "$BRANCH_NAME" == "main" ]]; then
+            TAG="latest"
+            RELEASE_TITLE="Android App - Latest Main Build"
+            RELEASE_CHANNEL="Main / rolling"
+            PRERELEASE=false
+          else
+            BRANCH_SLUG="$(printf '%s' "$BRANCH_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40)"
+            BRANCH_SLUG="${BRANCH_SLUG:-branch}"
+            BRANCH_HASH="$(printf '%s' "$BRANCH_NAME" | sha256sum | cut -c1-8)"
+            TAG="rolling-${BRANCH_SLUG}-${BRANCH_HASH}"
+            RELEASE_TITLE="Android App - ${BRANCH_NAME} (Rolling Preview)"
+            RELEASE_CHANNEL="Branch preview / ${BRANCH_NAME}"
+            PRERELEASE=true
+          fi
+
+          NOTES="Channel: ${RELEASE_CHANNEL}
+
+          Built from commit ${GITHUB_SHA}.
+          Branch: ${BRANCH_NAME}.
+          GitHub Actions build #${GITHUB_RUN_NUMBER}.
+
+          This is a rolling release slot. Each new push to this branch replaces the APK asset in this same release."
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK#app-release.apk" --repo "$GITHUB_REPOSITORY" --clobber
+            if [[ "$PRERELEASE" == "true" ]]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" --notes "$NOTES" --prerelease
+            else
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" --notes "$NOTES" --latest
+            fi
+          else
+            if [[ "$PRERELEASE" == "true" ]]; then
+              gh release create "$TAG" "$APK#app-release.apk" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" --notes "$NOTES" --target "$GITHUB_SHA" --prerelease
+            else
+              gh release create "$TAG" "$APK#app-release.apk" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" --notes "$NOTES" --target "$GITHUB_SHA" --latest
+            fi
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_url=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Add rolling release download link to build summary
+        if: success() && github.event_name != 'pull_request'
+        env:
+          RELEASE_URL: ${{ steps.publish.outputs.release_url }}
+        run: echo "[Download this branch's rolling APK]($RELEASE_URL)" >> "$GITHUB_STEP_SUMMARY"
