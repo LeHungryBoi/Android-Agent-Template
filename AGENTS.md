@@ -51,3 +51,13 @@ Instructions for coding agents working in this repository.
 2. Run the most relevant unit tests and build tasks available.
 3. Update `ARCHITECTURE.md` and related docs to match the resulting code.
 4. Report exact verification results and remaining limitations.
+
+
+## Git branches and rolling releases
+
+- For a feature, substantial fix, or risky refactor, work on a focused feature branch instead of committing directly to `main`. Keep the branch scoped to one coherent change.
+- Push meaningful commits as work progresses. Every push automatically updates that branch's one rolling GitHub Release; the branch release is marked **Pre-release** and its APK asset is replaced in place. Do not create a new permanent version tag or a new Release for every commit.
+- Pushes to `main` update the single stable rolling Release at the `latest` tag. The main Release is not a pre-release.
+- Pull requests run validation but do not publish Release assets. Open a PR into `main` when the feature is complete and verified. Merge only after the relevant tests/build and review checks pass; the resulting push to `main` updates the stable `latest` Release.
+- Give the user the direct GitHub Release download URL, not an Actions Artifact URL. The Actions run remains useful for logs and verification, not as the normal APK distribution path.
+- When the workflow is copied into a project, update its default branch name, Gradle task, APK output path, and release-signing configuration to match that project. Read `docs/RELEASE_WORKFLOW.md` and `docs/RELEASE_SIGNING.md`.
