@@ -12,5 +12,6 @@ Copy `.github/workflows/android-build.yml.example` to `.github/workflows/build.y
 
 - Agent instructions focused on small modules, tests, and current-state architecture docs.
 - An architecture document structure.
-- An example GitHub Actions workflow using JDK 21 and Gradle 9.9.3.
+- An example GitHub Actions workflow using JDK 21 and Gradle 9.9.3, with rolling releases for main and branch preview releases.
+- A branch and release workflow guide for coding agents.
 - Release-signing guidance. Never commit a private release keystore.
