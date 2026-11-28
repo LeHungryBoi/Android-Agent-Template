@@ -4,7 +4,7 @@ A small, reusable starting point for Android projects maintained with coding age
 
 ## Use
 
-Create a new repository from this template with GitHub's **Use this template** button. Keep `AGENTS.md` and `ARCHITECTURE.md` at the repository root.
+First enable **Settings → General → Template repository** for this repository. Then create new repositories with GitHub's **Use this template** button. Keep `AGENTS.md` and `ARCHITECTURE.md` at the repository root.
 
 Copy `.github/workflows/android-build.yml.example` to `.github/workflows/build.yml` after adding an Android Gradle project. Then adjust the Gradle tasks and signing setup for the app.
 
