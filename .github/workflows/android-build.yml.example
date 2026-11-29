@@ -86,7 +86,7 @@ jobs:
 
           VERSION_NAME="${APP_VERSION_BASE}.${PATCH_NUMBER}"
           echo "App version: $VERSION_NAME (versionCode $RUN_NUMBER)"
-          echo "App version: **$VERSION_NAME** (versionCode `$RUN_NUMBER`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "App version: $VERSION_NAME (versionCode $RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             gradle assembleDebug -PappVersionCode="$RUN_NUMBER" -PappVersionName="$VERSION_NAME"
