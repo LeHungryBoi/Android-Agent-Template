@@ -61,3 +61,11 @@ Instructions for coding agents working in this repository.
 - Pull requests run validation but do not publish Release assets. Open a PR into `main` when the feature is complete and verified. Merge only after the relevant tests/build and review checks pass; the resulting push to `main` updates the stable `latest` Release.
 - Give the user the direct GitHub Release download URL, not an Actions Artifact URL. The Actions run remains useful for logs and verification, not as the normal APK distribution path.
 - When the workflow is copied into a project, update its default branch name, Gradle task, APK output path, and release-signing configuration to match that project. Keep repository Releases mutable; immutable Releases prevent this workflow from moving the tag and recreating the Release. Read `docs/RELEASE_WORKFLOW.md` and `docs/RELEASE_SIGNING.md`.
+
+
+## Automatic Android versioning
+
+- Set Android `versionCode` to GitHub Actions `github.run_number` for every debug/release build.
+- Set Android `versionName` to `APP_VERSION_BASE.<github.run_number - APP_VERSION_RUN_START>`, with the configured start run producing `.0`.
+- Pass the values through Gradle properties `appVersionCode` and `appVersionName`. The app's `defaultConfig` must consume them.
+- When starting a new visible version series, update the version base and set the start to the next unused workflow run number. Never reset Android `versionCode` or the Actions run counter.

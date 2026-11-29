@@ -54,6 +54,32 @@ https://github.com/OWNER/REPOSITORY/releases/download/rolling-BRANCH-SLUG-HASH/a
 
 Use the exact Release URL printed in the Actions run summary rather than constructing a branch URL manually. The URL remains the same when the tag moves and the Release is recreated.
 
+## Automatic Android versioning
+
+The example workflow assigns version numbers automatically to every debug and release APK:
+
+- Android `versionCode` is `github.run_number`. It is a monotonically increasing internal number used by Android to determine update order. It is never reset when the visible version changes.
+- Android `versionName` is `APP_VERSION_BASE.<patch>`, with `patch = github.run_number - APP_VERSION_RUN_START`. The first run at the configured start number gets `.0`.
+- The workflow passes both values to Gradle as `-PappVersionCode` and `-PappVersionName`. The app's `app/build.gradle.kts` must read those Gradle properties and assign them to `defaultConfig.versionCode` and `defaultConfig.versionName`.
+
+The template defaults to `APP_VERSION_BASE=1.0` and `APP_VERSION_RUN_START=1`, so the first workflow run builds **1.0.0 (versionCode 1)**, the next builds **1.0.1 (versionCode 2)**, and so on.
+
+To begin a new visible series, for example `1.1.0`, change the base to `1.1` and set the run start to the next unused workflow run number. Do not reset `versionCode` or the GitHub Actions run counter. Since `github.run_number` also advances for PR validation and manual runs, visible patch numbers can have gaps when runs are cancelled or do not publish a Release; that is expected, and each APK's version still identifies its exact CI run.
+
+The corresponding Gradle Kotlin DSL pattern is:
+
+```kotlin
+val ciVersionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
+val ciVersionName = providers.gradleProperty("appVersionName").orNull ?: "1.0.0"
+
+android {
+    defaultConfig {
+        versionCode = ciVersionCode
+        versionName = ciVersionName
+    }
+}
+```
+
 ## Rules for agents
 
 - Do not create a permanent version tag or separate Release for every commit.
