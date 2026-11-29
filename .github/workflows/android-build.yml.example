@@ -1,19 +1,23 @@
 name: Android CI
 
 on:
-  # Every pushed commit updates the rolling release for its branch.
   push:
     branches: ['**']
-  # PRs validate the code but do not publish a release.
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# Serialize publishing because all non-default branches update the same preview tag.
 concurrency:
-  group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-ci-\${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'rolling-release' }}
+  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
+
+env:
+  APP_VERSION_BASE: '1.0'
+  # The run at this number produces APP_VERSION_BASE.0.
+  APP_VERSION_RUN_START: '1'
 
 jobs:
   build:
@@ -35,18 +39,17 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest
 
-      # Pull requests build a debug APK only. Pushed commits build the signed release APK.
       - name: Restore release signing key
         if: github.event_name != 'pull_request'
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "${!name}" ]]; then
+            if [[ -z "\${!name}" ]]; then
               echo "::error::Missing required GitHub Actions secret: $name"
               exit 1
             fi
@@ -62,15 +65,18 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Build APK
+      - name: Build APK with automatic version
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_NUMBER: ${{ github.run_number }}
-          APP_VERSION_BASE: '1.0'
-          APP_VERSION_RUN_START: '1'
+          EVENT_NAME: \${{ github.event_name }}
+          RUN_NUMBER: \${{ github.run_number }}
         shell: bash
         run: |
           set -euo pipefail
+
+          if [[ ! "$RUN_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid GitHub Actions run number: $RUN_NUMBER"
+            exit 1
+          fi
 
           PATCH_NUMBER=$((RUN_NUMBER - APP_VERSION_RUN_START))
           if (( PATCH_NUMBER < 0 )); then
@@ -78,9 +84,9 @@ jobs:
             exit 1
           fi
 
-          VERSION_NAME="${APP_VERSION_BASE}.${PATCH_NUMBER}"
+          VERSION_NAME="\${APP_VERSION_BASE}.\${PATCH_NUMBER}"
           echo "App version: $VERSION_NAME (versionCode $RUN_NUMBER)"
-          echo "App version: **$VERSION_NAME** (versionCode `$RUN_NUMBER`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "App version: **$VERSION_NAME** (versionCode \`$RUN_NUMBER\`)" >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             gradle assembleDebug -PappVersionCode="$RUN_NUMBER" -PappVersionName="$VERSION_NAME"
@@ -89,17 +95,24 @@ jobs:
             gradle assembleRelease -PappVersionCode="$RUN_NUMBER" -PappVersionName="$VERSION_NAME"
           fi
 
-      - name: Publish branch rolling release
+      - name: Publish rolling Release
         id: publish
         if: success() && github.event_name != 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-          BRANCH_NAME: ${{ github.ref_name }}
+          GH_TOKEN: \${{ github.token }}
+          GITHUB_REPOSITORY: \${{ github.repository }}
+          GITHUB_SHA: \${{ github.sha }}
+          GITHUB_RUN_NUMBER: \${{ github.run_number }}
+          BRANCH_NAME: \${{ github.ref_name }}
+          DEFAULT_BRANCH: \${{ github.event.repository.default_branch }}
+        shell: bash
         run: |
           set -euo pipefail
+
+          if [[ -z "$DEFAULT_BRANCH" ]]; then
+            echo "::error::Could not determine the repository default branch from the GitHub event payload."
+            exit 1
+          fi
 
           APK="$(find . -path '*/build/outputs/apk/release/*.apk' -type f -print -quit)"
           if [[ -z "$APK" || ! -f "$APK" ]]; then
@@ -107,42 +120,48 @@ jobs:
             exit 1
           fi
 
-          if [[ "$BRANCH_NAME" == "main" ]]; then
+          PATCH_NUMBER=$((GITHUB_RUN_NUMBER - APP_VERSION_RUN_START))
+          VERSION_NAME="\${APP_VERSION_BASE}.\${PATCH_NUMBER}"
+
+          if [[ "$BRANCH_NAME" == "$DEFAULT_BRANCH" ]]; then
             TAG="latest"
-            RELEASE_TITLE="Android App - Latest Main Build"
-            RELEASE_CHANNEL="Main / rolling"
+            RELEASE_TITLE="Android App - Latest Stable Build"
+            RELEASE_CHANNEL="Stable / \${DEFAULT_BRANCH}"
             PRERELEASE=false
           else
-            BRANCH_SLUG="$(printf '%s' "$BRANCH_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40)"
-            BRANCH_SLUG="${BRANCH_SLUG:-branch}"
-            BRANCH_HASH="$(printf '%s' "$BRANCH_NAME" | sha256sum | cut -c1-8)"
-            TAG="rolling-${BRANCH_SLUG}-${BRANCH_HASH}"
-            RELEASE_TITLE="Android App - ${BRANCH_NAME} (Rolling Preview)"
-            RELEASE_CHANNEL="Branch preview / ${BRANCH_NAME}"
+            TAG="preview"
+            RELEASE_TITLE="Android App - Latest Preview Build"
+            RELEASE_CHANNEL="Preview / \${BRANCH_NAME}"
             PRERELEASE=true
+
+            # Remove every older Pre-release Release, including legacy per-branch
+            # rolling slots. This leaves exactly one preview Release in the repo.
+            STALE_PREVIEW_TAGS="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease == true and .tagName != "preview") | .tagName')"
+            while IFS= read -r STALE_TAG; do
+              [[ -z "$STALE_TAG" ]] && continue
+              echo "Removing stale pre-release: $STALE_TAG"
+              gh release delete "$STALE_TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            done <<< "$STALE_PREVIEW_TAGS"
           fi
 
-          NOTES="Channel: ${RELEASE_CHANNEL}
+          NOTES="Channel: \${RELEASE_CHANNEL}
 
-          Built from commit ${GITHUB_SHA}.
-          Branch: ${BRANCH_NAME}.
-          GitHub Actions build #${GITHUB_RUN_NUMBER}.
+          Version: \${VERSION_NAME} (versionCode \${GITHUB_RUN_NUMBER}).
+          Built from commit \${GITHUB_SHA}.
+          Source branch: \${BRANCH_NAME}.
+          GitHub Actions build #\${GITHUB_RUN_NUMBER}.
 
-          This is a rolling release slot. Each successful push moves this tag to the new commit and recreates the Release with the latest APK. The tag, source archives, APK, and published date therefore refer to this build."
+          This is a rolling Release slot. Each successful publish moves the tag to this exact commit and recreates the Release with the newest APK."
 
-          # Keep the tag name stable, but move it to this exact commit before
-          # recreating the Release. GitHub's source archives follow the tag.
-          TAG_REF_API="repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}"
+          TAG_REF_API="repos/\${GITHUB_REPOSITORY}/git/ref/tags/\${TAG}"
           if gh api "$TAG_REF_API" >/dev/null 2>&1; then
-            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" \
+            gh api --method PATCH "repos/\${GITHUB_REPOSITORY}/git/refs/tags/\${TAG}" \
               -f sha="$GITHUB_SHA" -F force=true >/dev/null
           else
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f ref="refs/tags/${TAG}" -f sha="$GITHUB_SHA" >/dev/null
+            gh api --method POST "repos/\${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/\${TAG}" -f sha="$GITHUB_SHA" >/dev/null
           fi
 
-          # Delete the Release only. Do not pass --cleanup-tag: the tag must
-          # survive so the same download URL and tag ref can be reused.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
           fi
@@ -159,9 +178,8 @@ jobs:
             CREATE_ARGS+=(--latest)
           fi
 
-          gh release create "$TAG" "$APK#app-release.apk" "${CREATE_ARGS[@]}"
+          gh release create "$TAG" "$APK#app-release.apk" "\${CREATE_ARGS[@]}"
 
-          # Verify the tag, release channel, and APK before reporting success.
           ACTUAL_TAG_SHA="$(gh api "$TAG_REF_API" --jq '.object.sha')"
           if [[ "$ACTUAL_TAG_SHA" != "$GITHUB_SHA" ]]; then
             echo "::error::Rolling tag points to $ACTUAL_TAG_SHA, expected $GITHUB_SHA"
@@ -184,14 +202,18 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "release_url=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
           echo "published_at=$PUBLISHED_AT" >> "$GITHUB_OUTPUT"
-          echo "Verified rolling tag $TAG -> $GITHUB_SHA; published at $PUBLISHED_AT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "Verified $RELEASE_CHANNEL Release: $TAG -> $GITHUB_SHA; version $VERSION_NAME; published at $PUBLISHED_AT"
 
-      - name: Add rolling release download link to build summary
+      - name: Add Release download link to build summary
         if: success() && github.event_name != 'pull_request'
         env:
-          RELEASE_URL: ${{ steps.publish.outputs.release_url }}
-          PUBLISHED_AT: ${{ steps.publish.outputs.published_at }}
+          RELEASE_URL: \${{ steps.publish.outputs.release_url }}
+          PUBLISHED_AT: \${{ steps.publish.outputs.published_at }}
+          VERSION_NAME: \${{ steps.publish.outputs.version_name }}
         run: |
-          echo "[Download this branch's rolling APK]($RELEASE_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "App version: **$VERSION_NAME**" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Release recreated for this commit. Published at: $PUBLISHED_AT" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download the latest APK]($RELEASE_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Rolling Release recreated. Published at: $PUBLISHED_AT" >> "$GITHUB_STEP_SUMMARY"
