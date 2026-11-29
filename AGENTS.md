@@ -57,11 +57,10 @@ Instructions for coding agents working in this repository.
 - Identify the repository's configured **default branch** from GitHub/repository settings. Never assume it is named `main` or `master`.
 - Do feature work, substantial fixes, and risky refactors on focused branches, not directly on the default branch.
 - Every successful push to the default branch refreshes the single stable GitHub Release at tag `latest`. It must not be marked Pre-release.
-- Every successful push to any non-default branch refreshes the one shared preview Release at tag `preview`. It must be marked **Pre-release**. All feature branches share this one slot; do not create branch-specific preview tags or Releases.
-- When publishing a new preview, delete the previous Pre-release Release(s), including legacy branch-specific rolling previews, so only the newest preview Release remains. Move the shared `preview` tag to the newly published commit, delete/recreate the Release, and upload the new APK.
-- The stable `latest` Release and the single `preview` Pre-release may coexist. A preview push must not replace the stable Release.
+- Every successful push to a non-default branch refreshes that branch's own **Pre-release** with its APK. Use a valid branch-specific rolling tag containing a readable branch slug and a hash of the full branch name; include the full branch name in the Release title and notes.
+- Update only the Release for the branch being built. Never delete or overwrite another branch's Pre-release. The stable `latest` Release and any number of branch Pre-releases may coexist.
 - Pull requests run tests/build validation only and must not publish Release assets. Open completed feature PRs against the repository's configured default branch. Merging causes a default-branch push, which refreshes `latest`.
-- Serialize publishing runs across branches because they update shared rolling tags. A newer queued push may supersede an older pending push; the final published slot must represent the newest successfully processed push.
+- Serialize publishing runs for the same branch because they update the same rolling tag; different branches may publish independently. Pull request validation uses separate concurrency groups.
 - Do not create permanent version tags or separate Releases for individual commits. Do not upload user-facing APKs as Actions Artifacts.
 - Give the user the direct GitHub Release download URL, not an Actions Artifact URL. Actions runs remain useful for logs and verification.
 - When copying the workflow into a project, adjust its Gradle tasks, APK output path, and signing configuration. Do not add a hardcoded default-branch name; read the configured default branch from GitHub repository metadata (for example, `gh api "repos/$GITHUB_REPOSITORY" --jq '.default_branch'`). Keep Releases mutable because the workflow moves tags and deletes/recreates Releases. Read `docs/RELEASE_WORKFLOW.md` and `docs/RELEASE_SIGNING.md`.
@@ -69,6 +68,7 @@ Instructions for coding agents working in this repository.
 ## Automatic Android versioning
 
 - Every debug/release APK built by CI must receive an automatic Android `versionCode` equal to `github.run_number`.
+- `github.run_number` is shared across branches for this workflow; do not create per-branch counters or reset it. Branch-specific Release tags keep APK downloads separate.
 - Set `versionName` to `APP_VERSION_BASE.<patch>`, where `patch = github.run_number - APP_VERSION_RUN_START`. The run number configured as `APP_VERSION_RUN_START` produces patch `.0`.
 - Pass both values to Gradle as `-PappVersionCode` and `-PappVersionName`; the app module's `defaultConfig` must consume those properties. Keep the version base and start run in the workflow configuration.
 - Never reset the workflow run counter or reuse/decrease an Android `versionCode`. When starting a new visible version series, update `APP_VERSION_BASE` and set `APP_VERSION_RUN_START` to the next unused workflow run number.
