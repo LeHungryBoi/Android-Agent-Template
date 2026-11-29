@@ -62,6 +62,9 @@ Instructions for coding agents working in this repository.
 - Pull requests run tests/build validation only and must not publish Release assets. Open completed feature PRs against the repository's configured default branch. Merging causes a default-branch push, which refreshes `latest`.
 - Serialize publishing runs for the same branch because they update the same rolling tag; different branches may publish independently. Pull request validation uses separate concurrency groups.
 - Do not create permanent version tags or separate Releases for individual commits. Do not upload user-facing APKs as Actions Artifacts.
+- Every published stable and preview Release title must include the APK's Android `versionName` (for example, `Android App v1.2.3 - Latest Stable Build` or `Android App v1.2.3 - Preview - feature/name`).
+- Name every uploaded APK `app-v<versionName>.apk` (for example, `app-v1.2.3.apk`). Generate the Release title and asset filename from the same computed `VERSION_NAME`; never use a fixed filename such as `app-release.apk`.
+- Verify that the published Release title and exact versioned APK asset both match the build's `versionName`. This metadata is required for Obtainium to detect version updates.
 - Give the user the direct GitHub Release download URL, not an Actions Artifact URL. Actions runs remain useful for logs and verification.
 - When copying the workflow into a project, adjust its Gradle tasks, APK output path, and signing configuration. Do not add a hardcoded default-branch name; read the configured default branch from GitHub repository metadata (for example, `gh api "repos/$GITHUB_REPOSITORY" --jq '.default_branch'`). Keep Releases mutable because the workflow moves tags and deletes/recreates Releases. Read `docs/RELEASE_WORKFLOW.md` and `docs/RELEASE_SIGNING.md`.
 
@@ -73,4 +76,4 @@ Instructions for coding agents working in this repository.
 - Pass both values to Gradle as `-PappVersionCode` and `-PappVersionName`; the app module's `defaultConfig` must consume those properties. Keep the version base and start run in the workflow configuration.
 - Never reset the workflow run counter or reuse/decrease an Android `versionCode`. When starting a new visible version series, update `APP_VERSION_BASE` and set `APP_VERSION_RUN_START` to the next unused workflow run number.
 - Enable generated `BuildConfig` if needed and show `BuildConfig.VERSION_NAME` and `BuildConfig.VERSION_CODE` somewhere user-accessible, normally Settings or About. Do not hardcode a displayed version string.
-- Read `docs/RELEASE_WORKFLOW.md` for the version formula and Gradle configuration example.
+- Read `docs/RELEASE_WORKFLOW.md` for the version formula, Obtainium-compatible Release metadata, and Gradle configuration example.
