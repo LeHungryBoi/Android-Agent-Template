@@ -4,7 +4,7 @@ This template uses GitHub Releases as the normal APK download surface. Actions r
 
 ## Branch lifecycle
 
-1. Read the repository's configured **default branch**. It may be named `main`, `master`, or something else; the workflow must detect it from the GitHub event payload rather than hardcode a name.
+1. Read the repository's configured **default branch**. It may be named `main`, `master`, or something else; the workflow must read it from GitHub repository metadata rather than hardcode a name.
 2. Keep the default branch as the integration branch. Create a focused feature/fix branch for each substantial unit of work.
 3. Push useful checkpoints to the feature branch. Every successful push builds the APK and refreshes the repository's one shared `preview` Pre-release.
 4. All non-default branches share that same preview slot. A push from a different feature branch replaces the previous preview; there are not separate preview Releases per branch.
@@ -20,7 +20,7 @@ This template uses GitHub Releases as the normal APK download surface. Actions r
 | Any non-default branch | `preview` | **Pre-release** | One shared slot; replaced on every successful non-default branch push |
 | Pull request | None | No Release | Tests and build validation only |
 
-The workflow uses the default branch name supplied by GitHub's event payload. It must not compare the branch name to a literal `main`.
+The workflow queries GitHub repository metadata for the configured default branch. It must not compare the branch name to a literal `main`.
 
 All publishing workflow runs share a concurrency group. This is required because pushes from different work branches update the same `preview` tag. PR validation uses separate concurrency groups and can run independently.
 
