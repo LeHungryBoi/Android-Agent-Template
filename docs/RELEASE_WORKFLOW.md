@@ -33,7 +33,19 @@ Publishing runs for the same branch share a concurrency group because they updat
 5. Recreate the Release with the correct stable/Pre-release status and upload the new APK.
 6. Verify that the tag points to the current commit, the Release has the expected Pre-release state, and the APK asset exists.
 
-Each preview Release title and notes contain the full source branch name, commit SHA, and workflow run number. Recreating a Release resets its publication timestamp. Moving the tag also makes the GitHub source-code archives correspond to the same commit as the APK. The tag-based page and APK download URLs remain stable. There can be a short interval during publication when that branch's Release/asset URL is unavailable between deletion and recreation.
+Each Release title and notes contain the Android `versionName`; preview titles and notes also contain the full source branch name. Notes include the commit SHA and workflow run number. Every uploaded APK uses the versioned asset name `app-v<versionName>.apk`. Recreating a Release resets its publication timestamp. Moving the tag also makes the GitHub source-code archives correspond to the same commit as the APK. The tag-based Release page URL remains stable, while the APK asset filename changes with each version. There can be a short interval during publication when that branch's Release/asset URL is unavailable between deletion and recreation.
+
+## Obtainium-compatible version metadata
+
+Obtainium needs the version to be discoverable from the GitHub Release metadata. Every successful stable or preview publish must expose the same Android `versionName` in both the Release title and APK asset filename:
+
+| Metadata | Required format | Example |
+|---|---|---|
+| Stable Release title | `Android App v<versionName> - Latest Stable Build` | `Android App v1.0.25 - Latest Stable Build` |
+| Preview Release title | `Android App v<versionName> - Preview - <branch>` | `Android App v1.0.26 - Preview - feature/wallpaper` |
+| APK asset filename | `app-v<versionName>.apk` | `app-v1.0.25.apk` |
+
+The workflow must calculate `VERSION_NAME` once and use that exact value for the APK build, Release title, Release notes, and APK filename. Do not hardcode a stable title, omit the version from preview titles, or upload a fixed asset name such as `app-release.apk`. Before reporting a successful publish, verify that the Release title matches the expected title and that the exact versioned APK asset exists.
 
 The workflow deliberately keeps one stable Release slot and one rolling preview slot per non-default branch, rather than a permanent Release for every commit. Keep repository Releases mutable; immutable Releases prevent this workflow from moving tags and deleting/recreating Releases. When migrating from the old shared `preview` tag, remove that legacy Release/tag once manually; the new workflow does not delete other branches' Releases.
 
@@ -42,13 +54,13 @@ The workflow deliberately keeps one stable Release slot and one rolling preview 
 Stable APK:
 
 ```text
-https://github.com/OWNER/REPOSITORY/releases/download/latest/app-release.apk
+https://github.com/OWNER/REPOSITORY/releases/download/latest/app-v<VERSION_NAME>.apk
 ```
 
 Feature preview APK (replace `<branch-tag>` with the branch's tag shown on its Release page or in the successful Actions run summary):
 
 ```text
-https://github.com/OWNER/REPOSITORY/releases/download/<branch-tag>/app-release.apk
+https://github.com/OWNER/REPOSITORY/releases/download/<branch-tag>/app-v<VERSION_NAME>.apk
 ```
 
 Use the direct link printed in the successful Actions run summary. Do not substitute an Actions Artifact URL.
@@ -59,6 +71,7 @@ The example workflow gives every debug and release APK an automatic version:
 
 - Android `versionCode` is `github.run_number`, the workflow-wide run sequence used by all branches. New workflow runs receive increasing numbers; re-running the same workflow run keeps its number. Android uses this internal number to decide whether an installed app can be updated. Never reset it.
 - Android `versionName` is `APP_VERSION_BASE.<patch>`, where `patch = github.run_number - APP_VERSION_RUN_START`. The configured start run produces `.0`.
+- The exact `versionName` is also used in the Release title and APK asset filename (`app-v<versionName>.apk`) so Obtainium can discover updates. Keep all three values in sync; do not use a static APK filename.
 - The workflow passes the values to Gradle as `-PappVersionCode` and `-PappVersionName`. The app module's `defaultConfig` must use these properties.
 - The template defaults to `APP_VERSION_BASE=1.0` and `APP_VERSION_RUN_START=1`: run 1 produces **1.0.0 (versionCode 1)**, run 2 produces **1.0.1 (versionCode 2)**, and so on.
 - `github.run_number` is shared by runs of this workflow across all branches. Thus each APK's `versionCode` is globally increasing for this workflow, and its displayed patch component is derived from that same run number. Branches do not have separate counters; a branch's version may skip numbers when other branches or PRs build. This does not mix up APK downloads because each branch has its own Release/tag.
@@ -94,5 +107,6 @@ Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
 - Do not publish PR builds or upload user-facing APKs as Actions Artifacts.
 - Do not use a single preview tag for all branches. Each non-default branch must update only its own Pre-release and leave other branches' Releases intact.
 - Do not merge incomplete work just to update `latest`.
-- Verify the build, tag SHA, Release type, and APK asset before reporting a download link.
+- Verify the build, tag SHA, Release type, versioned Release title, and exact versioned APK asset before reporting a download link.
+- Preserve the Obtainium metadata contract: Release title includes `v<versionName>`, and the APK asset is named `app-v<versionName>.apk` using the same version value passed to Gradle.
 - Preserve the same signing certificate across releases so installed APKs can be updated in place.
