@@ -9,9 +9,9 @@ on:
 permissions:
   contents: write
 
-# Serialize publishing because all non-default branches update the same preview tag.
+# Serialize updates to the same ref; branch refs publish to independent Releases.
 concurrency:
-  group: android-ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'rolling-release' }}
+  group: android-ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -110,7 +110,7 @@ jobs:
 
           DEFAULT_BRANCH="$(gh api "repos/$GITHUB_REPOSITORY" --jq '.default_branch')"
           if [[ -z "$DEFAULT_BRANCH" ]]; then
-            echo "::error::Could not determine the repository default branch from the GitHub event payload."
+            echo "::error::Could not determine the repository default branch from GitHub repository metadata."
             exit 1
           fi
 
@@ -129,19 +129,16 @@ jobs:
             RELEASE_CHANNEL="Stable / ${DEFAULT_BRANCH}"
             PRERELEASE=false
           else
-            TAG="preview"
-            RELEASE_TITLE="Android App - Latest Preview Build"
+            BRANCH_SLUG="$(printf '%s' "$BRANCH_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+            if [[ -z "$BRANCH_SLUG" ]]; then
+              BRANCH_SLUG="branch"
+            fi
+            BRANCH_SLUG="${BRANCH_SLUG:0:40}"
+            BRANCH_HASH="$(printf '%s' "$BRANCH_NAME" | sha256sum | cut -c1-12)"
+            TAG="preview-${BRANCH_SLUG}-${BRANCH_HASH}"
+            RELEASE_TITLE="Android App - Preview - ${BRANCH_NAME}"
             RELEASE_CHANNEL="Preview / ${BRANCH_NAME}"
             PRERELEASE=true
-
-            # Remove every older Pre-release Release, including legacy per-branch
-            # rolling slots. This leaves exactly one preview Release in the repo.
-            STALE_PREVIEW_TAGS="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease == true and .tagName != "preview") | .tagName')"
-            while IFS= read -r STALE_TAG; do
-              [[ -z "$STALE_TAG" ]] && continue
-              echo "Removing stale pre-release: $STALE_TAG"
-              gh release delete "$STALE_TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
-            done <<< "$STALE_PREVIEW_TAGS"
           fi
 
           NOTES="Channel: ${RELEASE_CHANNEL}
@@ -214,6 +211,6 @@ jobs:
         run: |
           echo "App version: **$VERSION_NAME**" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "[Download the latest APK]($RELEASE_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download the APK from this branch's Release]($RELEASE_URL)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Rolling Release recreated. Published at: $PUBLISHED_AT" >> "$GITHUB_STEP_SUMMARY"

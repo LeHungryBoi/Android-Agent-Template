@@ -22,7 +22,7 @@ base64 -w 0 release-key.jks
 
 Copy the base64 output directly into the `ANDROID_KEYSTORE_BASE64` secret. Do not paste it into issues, chat, source files, or build logs.
 
-The example workflow deliberately fails its release job when signing secrets are absent. Pull requests can still build a debug APK for validation, but debug APKs are not uploaded as Actions Artifacts and are not used as user-facing downloads. Every pushed branch commit publishes a signed APK to that branch's rolling GitHub Release: main updates the stable `latest` Release, while other branches update their own **Pre-release** slot. See `docs/RELEASE_WORKFLOW.md` for the complete branch and release lifecycle.
+The example workflow deliberately fails its release job when signing secrets are absent. Pull requests can still build a debug APK for validation, but debug APKs are not uploaded as Actions Artifacts and are not used as user-facing downloads. Every pushed branch commit publishes a signed APK to that branch's rolling GitHub Release: the configured default branch updates the stable `latest` Release, while each other branch updates its own **Pre-release** slot. See `docs/RELEASE_WORKFLOW.md` for the complete branch and release lifecycle.
 
 ## Gradle signing configuration
 
