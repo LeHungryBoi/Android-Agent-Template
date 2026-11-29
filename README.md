@@ -4,9 +4,9 @@ A small, reusable starting point for Android projects maintained with coding age
 
 ## Use
 
-First enable **Settings → General → Template repository** for this repository. Then create new repositories with GitHub's **Use this template** button. Keep \`AGENTS.md\` and \`ARCHITECTURE.md\` at the repository root.
+First enable **Settings → General → Template repository** for this repository. Then create new repositories with GitHub's **Use this template** button. Keep `AGENTS.md` and `ARCHITECTURE.md` at the repository root.
 
-Copy \`.github/workflows/android-build.yml.example\` to \`.github/workflows/build.yml\` after adding an Android Gradle project. Then configure the Gradle signing setup and adjust the tasks and APK output path. The workflow automatically assigns Android version numbers and maintains one stable \`latest\` Release for the repository's default branch plus one shared \`preview\` Pre-release for all other branches. See \`docs/RELEASE_WORKFLOW.md\` for the exact behavior and Gradle setup.
+Copy `.github/workflows/android-build.yml.example` to `.github/workflows/build.yml` after adding an Android Gradle project. Then configure the Gradle signing setup and adjust the tasks and APK output path. The workflow automatically assigns Android version numbers and maintains one stable `latest` Release for the repository's default branch plus one shared `preview` Pre-release for all other branches. See `docs/RELEASE_WORKFLOW.md` for the exact behavior and Gradle setup.
 
 ## Included
 
