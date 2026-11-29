@@ -11,8 +11,8 @@ permissions:
 
 # Serialize publishing because all non-default branches update the same preview tag.
 concurrency:
-  group: android-ci-\${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'rolling-release' }}
-  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
+  group: android-ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'rolling-release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   APP_VERSION_BASE: '1.0'
@@ -42,14 +42,14 @@ jobs:
       - name: Restore release signing key
         if: github.event_name != 'pull_request'
         env:
-          ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "\${!name}" ]]; then
+            if [[ -z "${!name}" ]]; then
               echo "::error::Missing required GitHub Actions secret: $name"
               exit 1
             fi
@@ -67,8 +67,8 @@ jobs:
 
       - name: Build APK with automatic version
         env:
-          EVENT_NAME: \${{ github.event_name }}
-          RUN_NUMBER: \${{ github.run_number }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_NUMBER: ${{ github.run_number }}
         shell: bash
         run: |
           set -euo pipefail
@@ -84,9 +84,9 @@ jobs:
             exit 1
           fi
 
-          VERSION_NAME="\${APP_VERSION_BASE}.\${PATCH_NUMBER}"
+          VERSION_NAME="${APP_VERSION_BASE}.${PATCH_NUMBER}"
           echo "App version: $VERSION_NAME (versionCode $RUN_NUMBER)"
-          echo "App version: **$VERSION_NAME** (versionCode \`$RUN_NUMBER\`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "App version: **$VERSION_NAME** (versionCode `$RUN_NUMBER`)" >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             gradle assembleDebug -PappVersionCode="$RUN_NUMBER" -PappVersionName="$VERSION_NAME"
@@ -99,12 +99,12 @@ jobs:
         id: publish
         if: success() && github.event_name != 'pull_request'
         env:
-          GH_TOKEN: \${{ github.token }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
-          GITHUB_SHA: \${{ github.sha }}
-          GITHUB_RUN_NUMBER: \${{ github.run_number }}
-          BRANCH_NAME: \${{ github.ref_name }}
-          DEFAULT_BRANCH: \${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         shell: bash
         run: |
           set -euo pipefail
@@ -121,17 +121,17 @@ jobs:
           fi
 
           PATCH_NUMBER=$((GITHUB_RUN_NUMBER - APP_VERSION_RUN_START))
-          VERSION_NAME="\${APP_VERSION_BASE}.\${PATCH_NUMBER}"
+          VERSION_NAME="${APP_VERSION_BASE}.${PATCH_NUMBER}"
 
           if [[ "$BRANCH_NAME" == "$DEFAULT_BRANCH" ]]; then
             TAG="latest"
             RELEASE_TITLE="Android App - Latest Stable Build"
-            RELEASE_CHANNEL="Stable / \${DEFAULT_BRANCH}"
+            RELEASE_CHANNEL="Stable / ${DEFAULT_BRANCH}"
             PRERELEASE=false
           else
             TAG="preview"
             RELEASE_TITLE="Android App - Latest Preview Build"
-            RELEASE_CHANNEL="Preview / \${BRANCH_NAME}"
+            RELEASE_CHANNEL="Preview / ${BRANCH_NAME}"
             PRERELEASE=true
 
             # Remove every older Pre-release Release, including legacy per-branch
@@ -144,22 +144,22 @@ jobs:
             done <<< "$STALE_PREVIEW_TAGS"
           fi
 
-          NOTES="Channel: \${RELEASE_CHANNEL}
+          NOTES="Channel: ${RELEASE_CHANNEL}
 
-          Version: \${VERSION_NAME} (versionCode \${GITHUB_RUN_NUMBER}).
-          Built from commit \${GITHUB_SHA}.
-          Source branch: \${BRANCH_NAME}.
-          GitHub Actions build #\${GITHUB_RUN_NUMBER}.
+          Version: ${VERSION_NAME} (versionCode ${GITHUB_RUN_NUMBER}).
+          Built from commit ${GITHUB_SHA}.
+          Source branch: ${BRANCH_NAME}.
+          GitHub Actions build #${GITHUB_RUN_NUMBER}.
 
           This is a rolling Release slot. Each successful publish moves the tag to this exact commit and recreates the Release with the newest APK."
 
-          TAG_REF_API="repos/\${GITHUB_REPOSITORY}/git/ref/tags/\${TAG}"
+          TAG_REF_API="repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}"
           if gh api "$TAG_REF_API" >/dev/null 2>&1; then
-            gh api --method PATCH "repos/\${GITHUB_REPOSITORY}/git/refs/tags/\${TAG}" \
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" \
               -f sha="$GITHUB_SHA" -F force=true >/dev/null
           else
-            gh api --method POST "repos/\${GITHUB_REPOSITORY}/git/refs" \
-              -f ref="refs/tags/\${TAG}" -f sha="$GITHUB_SHA" >/dev/null
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/${TAG}" -f sha="$GITHUB_SHA" >/dev/null
           fi
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -178,7 +178,7 @@ jobs:
             CREATE_ARGS+=(--latest)
           fi
 
-          gh release create "$TAG" "$APK#app-release.apk" "\${CREATE_ARGS[@]}"
+          gh release create "$TAG" "$APK#app-release.apk" "${CREATE_ARGS[@]}"
 
           ACTUAL_TAG_SHA="$(gh api "$TAG_REF_API" --jq '.object.sha')"
           if [[ "$ACTUAL_TAG_SHA" != "$GITHUB_SHA" ]]; then
@@ -208,9 +208,9 @@ jobs:
       - name: Add Release download link to build summary
         if: success() && github.event_name != 'pull_request'
         env:
-          RELEASE_URL: \${{ steps.publish.outputs.release_url }}
-          PUBLISHED_AT: \${{ steps.publish.outputs.published_at }}
-          VERSION_NAME: \${{ steps.publish.outputs.version_name }}
+          RELEASE_URL: ${{ steps.publish.outputs.release_url }}
+          PUBLISHED_AT: ${{ steps.publish.outputs.published_at }}
+          VERSION_NAME: ${{ steps.publish.outputs.version_name }}
         run: |
           echo "App version: **$VERSION_NAME**" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
