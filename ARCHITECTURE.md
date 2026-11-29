@@ -38,3 +38,4 @@ Not applicable to the template itself because it has no Android app or runtime s
 - Releases are the user-facing APK download surface; Actions artifacts are not used for distribution.
 - Each non-default branch has a separate rolling Pre-release identified by a branch slug and full-branch-name hash, so concurrent feature branches do not overwrite each other's APKs.
 - Android `versionCode` uses the workflow's monotonically increasing run number. `versionName` uses a configurable base and run offset; starting a new visible series never resets `versionCode`.
+- Stable and preview Release titles and APK asset filenames are generated from the same `versionName` (`v<versionName>` in the title and `app-v<versionName>.apk` as the asset) so Obtainium can detect updates.
