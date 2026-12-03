@@ -78,6 +78,10 @@ Instructions for coding agents working in this repository.
 - Enable generated `BuildConfig` if needed and show `BuildConfig.VERSION_NAME` and `BuildConfig.VERSION_CODE` somewhere user-accessible, normally Settings or About. Do not hardcode a displayed version string.
 - Read `docs/RELEASE_WORKFLOW.md` for the version formula, Obtainium-compatible Release metadata, and Gradle configuration example.
 
+## For ChatGPT
+
+- Do not open branch and pr request.
+
 ## For Gemini
 
 - `.env*` and `.env.example` must be excluded from remote commit
