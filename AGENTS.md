@@ -77,3 +77,7 @@ Instructions for coding agents working in this repository.
 - Never reset the workflow run counter or reuse/decrease an Android `versionCode`. When starting a new visible version series, update `APP_VERSION_BASE` and set `APP_VERSION_RUN_START` to the next unused workflow run number.
 - Enable generated `BuildConfig` if needed and show `BuildConfig.VERSION_NAME` and `BuildConfig.VERSION_CODE` somewhere user-accessible, normally Settings or About. Do not hardcode a displayed version string.
 - Read `docs/RELEASE_WORKFLOW.md` for the version formula, Obtainium-compatible Release metadata, and Gradle configuration example.
+
+## For Gemini
+
+- `.env*` and `.env.example` must be excluded from remote commit
