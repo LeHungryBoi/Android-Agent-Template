@@ -10,11 +10,9 @@ Instructions for coding agents working in this repository.
 
 ## Code organization
 
+- Separate UI and functions. 
+- Keep functions small and focused. Separate into different file by logic. 
 - Prefer cohesive, single-responsibility modules with clear boundaries and minimal coupling.
-- Keep functions small and focused. Extract helpers when logic starts mixing responsibilities.
-- Separate UI, domain logic, persistence, platform integration, and background work.
-- Avoid unnecessary frameworks, dependencies, abstractions, and configuration.
-- Keep file names and APIs descriptive; avoid generic dumping-ground files.
 
 ## File size
 
@@ -28,6 +26,8 @@ Instructions for coding agents working in this repository.
 - Describe the current system, module responsibilities, data flow, and important decisions.
 - Do not turn it into a changelog, dated history, or list of past edits. Update existing sections in place.
 - Keep stable contracts, state models, and platform behavior notes in `docs/` when that helps contributors work without reading every implementation file.
+
+---
 
 ## Android engineering
 
