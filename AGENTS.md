@@ -10,9 +10,8 @@ Instructions for coding agents working in this repository.
 
 ## Code organization
 
-- Separate UI and functions. 
-- Keep functions small and focused. Separate into different file by logic. 
-- Prefer cohesive, single-responsibility modules with clear boundaries and minimal coupling.
+- Separate UI and functions completely. 
+- Keep functions small and separated by logics.
 
 ## File size
 
