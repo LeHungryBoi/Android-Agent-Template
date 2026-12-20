@@ -1,0 +1,11 @@
+ChatGPT Remember — Android Agent Template
+
+跨專案協作偏好
+
+使用者偏好自然的台灣繁體中文。技術工作要直接、務實；先檢查現有專案與 AGENTS.md，再做最小必要變更。不要只靠猜測描述程式狀態，能執行時就實際 build / test / render / inspect，並清楚回報哪些驗證真的跑過。使用者沒有要求時，不建立 branch 或 PR，不改動無關檔案；遵守各 repo 自己的 AGENTS.md，這份記憶不能取代專案規則。
+
+遊戲美術方向參考：TETR.IO
+
+最近討論的遊戲是 TETR.IO：https://tetr.io/
+
+使用者喜歡它偏暗、高對比的競技型 Tetris presentation：帶有戲劇性暖色調的奇幻石材／火焰背景、裝飾感強的 playfield 外框、發光點綴，以及緊湊清楚的 HUD 和 leaderboard。這是未來遊戲 UI / art direction 的參考方向，不是要求照抄 TETR.IO 的素材或版面，也不代表所有 Android app 都應採用這種風格。
