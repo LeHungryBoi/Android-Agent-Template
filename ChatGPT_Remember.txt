@@ -9,3 +9,6 @@ ChatGPT Remember — Android Agent Template
 最近討論的遊戲是 TETR.IO：https://tetr.io/
 
 使用者喜歡它偏暗、高對比的競技型 Tetris presentation：帶有戲劇性暖色調的奇幻石材／火焰背景、裝飾感強的 playfield 外框、發光點綴，以及緊湊清楚的 HUD 和 leaderboard。這是未來遊戲 UI / art direction 的參考方向，不是要求照抄 TETR.IO 的素材或版面，也不代表所有 Android app 都應採用這種風格。
+
+語音輸入提醒
+使用者常用豆包語音輸入；英文單字中的字母 R 有時會被辨識成數字 2 或中文「二／兩」。遇到技術語境時，應先依上下文判斷是否原本是 R，不要直接照字面解讀。
