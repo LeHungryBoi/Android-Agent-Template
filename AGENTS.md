@@ -6,6 +6,7 @@ Instructions for coding agents working in this repository.
 
 - Be direct. Skip padded intros, restating the request, and line-by-line code recaps.
 - Inspect the existing implementation before changing it. Prefer targeted changes over broad rewrites.
+- Keep work items separate, so they can be easily reviewed, reworked, or reverted.
 - State what changed, why, tests run, and any unresolved issue.
 
 ## Code organization
