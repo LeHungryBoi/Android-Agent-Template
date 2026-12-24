@@ -1,5 +1,7 @@
 # Subtle Skeuomorphic UI
 
+> **Reference video:** [`docs/design-reference.mp4`](docs/design-reference.mp4) — the source UI demo this design language was derived from. Watch it to see the intended look and motion before applying these rules.
+
 Use restrained gradients, highlights, shadows, and texture to suggest physical depth. Each effect should be barely noticeable on its own; removing it should make the interface feel flat.
 
 ## Surface
