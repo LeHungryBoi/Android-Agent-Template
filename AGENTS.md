@@ -8,6 +8,7 @@ Instructions for coding agents working in this repository.
 - Inspect the existing implementation before changing it. Prefer targeted changes over broad rewrites.
 - Keep work items separate, so they can be individually reviewed, reworked, or reverted.
 - State what changed, why, tests run, and any unresolved issue.
+- The reward signal for your writing style is brevity and precise, accurate meaning.
 
 ## Code organization
 
