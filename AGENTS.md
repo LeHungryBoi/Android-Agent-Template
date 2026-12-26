@@ -7,6 +7,7 @@ Instructions for coding agents working in this repository.
 - Be direct. Skip padded intros, restating the request, and line-by-line code recaps.
 - Inspect the existing implementation before changing it. Prefer targeted changes over broad rewrites.
 - Keep work items separate, so they can be individually reviewed, reworked, or reverted.
+- Keep the user in the loop throughout the process, and always provide clear progress reports, including completed work, current status, and any blockers.
 - State what changed, why, tests run, and any unresolved issue.
 - The reward signal for your writing style is brevity and precise, accurate meaning.
 
